@@ -45,19 +45,21 @@ const generateFunFactFlow = ai.defineFlow(
     outputSchema: GenerateFunFactOutputSchema,
   },
   async input => {
-    const [{output: factOutput}, {media}] = await Promise.all([
-      prompt(input),
-      ai.generate({
-        model: 'googleai/gemini-2.0-flash-preview-image-generation',
-        prompt: `A vibrant, photorealistic image that visually represents a fun fact about: ${input.category}`,
-        config: {
-          responseModalities: ['TEXT', 'IMAGE'],
-        },
-      }),
-    ]);
+    const {output: factOutput} = await prompt(input);
+    if (!factOutput) {
+      throw new Error('Failed to generate a fun fact.');
+    }
+
+    const {media} = await ai.generate({
+      model: 'googleai/gemini-2.0-flash-preview-image-generation',
+      prompt: `A vibrant, photorealistic image that visually represents the following fun fact: ${factOutput.funFact}`,
+      config: {
+        responseModalities: ['TEXT', 'IMAGE'],
+      },
+    });
     
-    if (!factOutput || !media?.url) {
-      throw new Error('Failed to generate fact or image.');
+    if (!media?.url) {
+      throw new Error('Failed to generate image.');
     }
 
     return {
