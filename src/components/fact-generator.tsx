@@ -1,22 +1,27 @@
 "use client";
 
 import { useState, useEffect, type FC } from 'react';
+import Image from 'next/image';
 import { generateFunFact } from '@/ai/flows/generate-fun-fact';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Cpu, FlaskConical, GraduationCap, Loader2 } from 'lucide-react';
+import { Cpu, FlaskConical, GraduationCap, Loader2, Landmark, Film, Leaf, Shuffle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const categories = [
   { name: 'Tech', icon: Cpu },
   { name: 'Science', icon: FlaskConical },
+  { name: 'History', icon: Landmark },
+  { name: 'Movies', icon: Film },
+  { name: 'Nature', icon: Leaf },
   { name: 'College Fun', icon: GraduationCap },
 ];
 
 const FactGenerator: FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [funFact, setFunFact] = useState<string>('');
+  const [imageUrl, setImageUrl] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -31,16 +36,19 @@ const FactGenerator: FC = () => {
     }
   }, [error, toast]);
 
-  const handleGenerateFact = async () => {
-    if (!selectedCategory) return;
+  const handleGenerateFact = async (category?: string) => {
+    const categoryToUse = category || selectedCategory;
+    if (!categoryToUse) return;
 
     setIsLoading(true);
     setError(null);
-    setFunFact(''); // Clear previous fact
+    setFunFact('');
+    setImageUrl('');
 
     try {
-      const result = await generateFunFact({ category: selectedCategory });
+      const result = await generateFunFact({ category: categoryToUse });
       setFunFact(result.funFact);
+      setImageUrl(result.imageUrl);
     } catch (e) {
       setError('Failed to generate a fun fact. Please try again.');
       console.error(e);
@@ -49,9 +57,15 @@ const FactGenerator: FC = () => {
     }
   };
 
+  const handleSurpriseMe = () => {
+    const randomCategory = categories[Math.floor(Math.random() * categories.length)].name;
+    setSelectedCategory(randomCategory);
+    handleGenerateFact(randomCategory);
+  };
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-4 sm:p-6 md:p-8">
-      <div className="w-full max-w-2xl text-center">
+      <div className="w-full max-w-3xl text-center">
         <h1 className="font-headline text-5xl font-extrabold tracking-tight text-primary sm:text-6xl md:text-7xl">
           Factify
         </h1>
@@ -61,7 +75,7 @@ const FactGenerator: FC = () => {
 
         <div className="mt-8">
           <h2 className="text-xl font-semibold text-primary/80">1. Choose a Category</h2>
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-4">
             {categories.map((category) => (
               <Button
                 key={category.name}
@@ -79,39 +93,71 @@ const FactGenerator: FC = () => {
 
         <div className="mt-8">
             <h2 className="text-xl font-semibold text-primary/80">2. Generate Fact</h2>
-          <Button
-            size="lg"
-            className="mt-4 w-full sm:w-auto px-12 py-7 text-xl font-bold transition-all duration-300 ease-in-out transform hover:scale-105"
-            onClick={handleGenerateFact}
-            disabled={!selectedCategory || isLoading}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-3 h-6 w-6 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              'Generate Fact'
-            )}
-          </Button>
+            <div className="mt-4 flex flex-col sm:flex-row justify-center items-center gap-4">
+              <Button
+                size="lg"
+                className="w-full sm:w-auto px-12 py-7 text-xl font-bold transition-all duration-300 ease-in-out transform hover:scale-105"
+                onClick={() => handleGenerateFact()}
+                disabled={!selectedCategory || isLoading}
+              >
+                {isLoading && !funFact ? (
+                  <>
+                    <Loader2 className="mr-3 h-6 w-6 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  'Generate Fact'
+                )}
+              </Button>
+               <Button
+                size="lg"
+                variant="secondary"
+                className="w-full sm:w-auto px-12 py-7 text-xl font-bold transition-all duration-300 ease-in-out transform hover:scale-105"
+                onClick={handleSurpriseMe}
+                disabled={isLoading}
+              >
+                {isLoading && !funFact ? (
+                  <>
+                    <Loader2 className="mr-3 h-6 w-6 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Shuffle className="mr-3 h-6 w-6" />
+                    Surprise Me!
+                  </>
+                )}
+              </Button>
+            </div>
         </div>
 
         <div className="mt-8 min-h-[12rem] w-full">
           { (funFact || isLoading) &&
-            <Card key={funFact} className="w-full text-left shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
-                <CardHeader>
-                <CardTitle className="text-2xl font-bold text-primary">Your Fun Fact</CardTitle>
-                </CardHeader>
-                <CardContent className="min-h-[6rem]">
-                {isLoading ? (
-                    <div className="space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-[80%]" />
-                    <Skeleton className="h-4 w-[90%]" />
+            <Card key={funFact} className="w-full text-left shadow-lg overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
+                <CardContent className="p-0">
+                  <div className="grid grid-cols-1 md:grid-cols-2">
+                    <div className="p-6">
+                      <h3 className="text-2xl font-bold text-primary mb-4">Your Fun Fact</h3>
+                      {isLoading && !funFact ? (
+                          <div className="space-y-2">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-[80%]" />
+                          <Skeleton className="h-4 w-[90%]" />
+                          </div>
+                      ) : (
+                          <p className="text-lg text-foreground">{funFact}</p>
+                      )}
                     </div>
-                ) : (
-                    <p className="text-lg text-foreground">{funFact}</p>
-                )}
+                    <div className="relative min-h-[200px] bg-muted">
+                      {isLoading && !imageUrl ? (
+                        <div className="w-full h-full flex items-center justify-center">
+                           <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        </div>
+                      ) : imageUrl && (
+                         <Image src={imageUrl} alt="Generated image for fun fact" layout="fill" objectFit="cover" />
+                      )}
+                    </div>
+                  </div>
                 </CardContent>
             </Card>
           }
