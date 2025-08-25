@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, type FC } from 'react';
+import { useState, useEffect, type FC, useRef } from 'react';
 import Image from 'next/image';
 import { generateFunFact } from '@/ai/flows/generate-fun-fact';
+import { textToSpeech } from '@/ai/flows/text-to-speech';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Cpu, FlaskConical, GraduationCap, Loader2, Landmark, Film, Leaf, Shuffle } from 'lucide-react';
+import { Cpu, FlaskConical, GraduationCap, Loader2, Landmark, Film, Leaf, Shuffle, Volume2, Waves } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -25,6 +26,10 @@ const FactGenerator: FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const [isGeneratingAudio, setIsGeneratingAudio] = useState<boolean>(false);
+  const [audioUrl, setAudioUrl] = useState<string>('');
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   useEffect(() => {
     if (error) {
@@ -35,6 +40,25 @@ const FactGenerator: FC = () => {
       });
     }
   }, [error, toast]);
+  
+  useEffect(() => {
+    const audioElement = audioRef.current;
+    if (!audioElement) return;
+  
+    const onPlaying = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+    const onEnded = () => setIsPlaying(false);
+  
+    audioElement.addEventListener('playing', onPlaying);
+    audioElement.addEventListener('pause', onPause);
+    audioElement.addEventListener('ended', onEnded);
+  
+    return () => {
+      audioElement.removeEventListener('playing', onPlaying);
+      audioElement.removeEventListener('pause', onPause);
+      audioElement.removeEventListener('ended', onEnded);
+    };
+  }, [audioUrl]);
 
   const handleGenerateFact = async (category?: string) => {
     const categoryToUse = category || selectedCategory;
@@ -44,6 +68,8 @@ const FactGenerator: FC = () => {
     setError(null);
     setFunFact('');
     setImageUrl('');
+    setAudioUrl('');
+    setIsPlaying(false);
 
     try {
       const result = await generateFunFact({ category: categoryToUse });
@@ -62,6 +88,34 @@ const FactGenerator: FC = () => {
     setSelectedCategory(randomCategory);
     handleGenerateFact(randomCategory);
   };
+
+  const handleTextToSpeech = async () => {
+    if (!funFact || isGeneratingAudio) return;
+
+    setIsGeneratingAudio(true);
+    setError(null);
+
+    try {
+      if (audioUrl) {
+        audioRef.current?.play();
+      } else {
+        const result = await textToSpeech(funFact);
+        setAudioUrl(result.audioDataUri);
+      }
+    } catch (e) {
+      setError('Failed to generate audio. Please try again.');
+      console.error(e);
+    } finally {
+      setIsGeneratingAudio(false);
+    }
+  };
+
+  useEffect(() => {
+    if (audioUrl && audioRef.current) {
+        audioRef.current.play();
+    }
+  }, [audioUrl]);
+
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-4 sm:p-6 md:p-8">
@@ -137,7 +191,26 @@ const FactGenerator: FC = () => {
                 <CardContent className="p-0">
                   <div className="grid grid-cols-1 md:grid-cols-2">
                     <div className="p-6">
-                      <h3 className="text-2xl font-bold text-primary mb-4">Your Fun Fact</h3>
+                      <div className="flex justify-between items-start mb-4">
+                        <h3 className="text-2xl font-bold text-primary">Your Fun Fact</h3>
+                        {funFact && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleTextToSpeech}
+                            disabled={isGeneratingAudio}
+                            className="text-primary hover:bg-primary/10"
+                          >
+                            {isGeneratingAudio ? (
+                                <Loader2 className="h-6 w-6 animate-spin" />
+                            ) : isPlaying ? (
+                                <Waves className="h-6 w-6 text-accent" />
+                            ) : (
+                                <Volume2 className="h-6 w-6" />
+                            )}
+                          </Button>
+                        )}
+                      </div>
                       {isLoading && !funFact ? (
                           <div className="space-y-2">
                           <Skeleton className="h-4 w-full" />
@@ -163,6 +236,7 @@ const FactGenerator: FC = () => {
           }
         </div>
       </div>
+      {audioUrl && <audio ref={audioRef} src={audioUrl} />}
     </main>
   );
 };
