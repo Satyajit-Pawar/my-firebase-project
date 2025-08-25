@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const categories = [
   { name: 'Tech', icon: Cpu },
   { name: 'Science', icon: FlaskConical },
-  { name: 'History', icon: Landmark },
+  { name: 'History of India', icon: Landmark },
   { name: 'Movies', icon: Film },
   { name: 'Nature', icon: Leaf },
   { name: 'College Fun', icon: GraduationCap },
